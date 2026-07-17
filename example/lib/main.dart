@@ -108,6 +108,7 @@ class DemoPage extends StatelessWidget {
                     children: [
                       Text('design device : ${omni.designDevice.name}'),
                       Text('platform      : ${omni.platform.name}'),
+                      Text('device type   : ${omni.deviceType.name}'),
                       Text('screen        : ${omni.width.toStringAsFixed(0)}'
                           ' x ${omni.height.toStringAsFixed(0)}'),
                       Text('aspect ratio  : '
@@ -122,10 +123,36 @@ class DemoPage extends StatelessWidget {
                   ),
                 ),
               ),
+              SizedBox(height: 16.opx),
+              // --- Device class + orientation, live ---
+              OmniResponsiveBuilder(
+                watch: _chip('watch', Colors.purple),
+                mobile: _chip('mobile', Colors.blue),
+                tablet: _chip('tablet', Colors.orange),
+                desktop: _chip('desktop', Colors.red),
+              ),
+              SizedBox(height: 8.opx),
+              OmniOrientationBuilder(
+                portrait: (context) => _chip('portrait', Colors.green),
+                landscape: (context) => _chip('landscape', Colors.pink),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// A colored pill used by the responsive / orientation demos above.
+  Widget _chip(String label, Color color) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.opx, vertical: 8.opx),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(color: Colors.white, fontSize: 14.opx),
+        ),
+      );
 }
