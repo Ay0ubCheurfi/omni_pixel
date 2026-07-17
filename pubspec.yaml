@@ -2,7 +2,7 @@ name: omni_pixel
 description: >-
   Figma-first responsive sizing for Flutter. Register the device frames your
   designers use, then write 48.opx to get pixel-perfect scaling on any screen.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/Ay0ubCheurfi/omni_pixel
 
 environment:

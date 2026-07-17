@@ -85,6 +85,65 @@ multipliers: const [
 
 Rules are min-inclusive and max-exclusive, so adjacent ranges never double-match at a boundary. Platform-specific rules take precedence over platform-agnostic ones; within each group the first match in list order wins; if nothing matches, the multiplier is `1.0`. The resolved multiplier applies to `.opx`, `.h` and `.w` (use `.dh`/`.dw` when you want raw percentages untouched by your rules).
 
+## Device-type layouts
+
+Scaling handles the *sizes*; sometimes you want an entirely different *layout* per device class. `OmniResponsiveBuilder` picks one of four widgets by the current screen width:
+
+```dart
+OmniResponsiveBuilder(
+  mobile: MobileLayout(),    // required — also the final fallback
+  tablet: TabletLayout(),    // optional
+  desktop: DesktopLayout(),  // optional
+  watch: WatchLayout(),      // optional
+)
+```
+
+Missing variants fall back toward `mobile`: watch → mobile, tablet → mobile, desktop → tablet → mobile. So providing only `mobile` and `desktop` gives phones/tablets/watches the mobile layout and desktops the desktop one.
+
+The width thresholds are defined by `OmniBreakpoints`:
+
+| width | class |
+| --- | --- |
+| `< 300` | `OmniDeviceType.watch` |
+| `300 – 599` | `OmniDeviceType.mobile` |
+| `600 – 1023` | `OmniDeviceType.tablet` |
+| `>= 1024` | `OmniDeviceType.desktop` |
+
+Bounds are min-inclusive and max-exclusive, like multipliers — a width of exactly 600 is a tablet. Customize them per widget or globally:
+
+```dart
+// Per widget:
+OmniResponsiveBuilder(
+  breakpoints: const OmniBreakpoints(maxWatch: 250, maxMobile: 700, maxTablet: 1200),
+  mobile: ..., tablet: ..., desktop: ..., watch: ...,
+)
+
+// Globally, next to your devices (per-widget breakpoints still win):
+OmniBuilder(
+  devices: const [...],
+  breakpoints: const OmniBreakpoints(maxMobile: 700),
+  child: child!,
+)
+```
+
+Resolution order: the widget's `breakpoints` → the global ones from `OmniBuilder` / `OmniPixel.configure` → `OmniBreakpoints.defaults`. If you use `OmniBuilder`, set global breakpoints there — it re-initializes OmniPixel on every metrics change, overwriting values set manually via `configure`.
+
+Two things to know:
+
+- Classification is by **width**, so a phone rotated to landscape (e.g. 844 × 390) can classify as `tablet`. That's intentional — layout follows the available horizontal space — and it's the opposite trade-off from `.opx`, which is deliberately orientation-independent.
+- `OmniResponsiveBuilder` reads `MediaQuery` directly and works with or without `OmniBuilder` installed.
+
+For orientation-specific layouts there's `OmniOrientationBuilder`:
+
+```dart
+OmniOrientationBuilder(
+  portrait: (context) => PortraitLayout(),
+  landscape: (context) => LandscapeLayout(),
+)
+```
+
+Unlike Flutter's `OrientationBuilder`, which infers orientation from the parent's *constraints*, it uses the screen orientation — so it always agrees with `OmniPixel.instance.isPortrait`, even inside a constrained parent (an exactly square screen counts as portrait). The Omni prefix also keeps it from shadowing Flutter's widget in your imports.
+
 ## All helpers
 
 | Helper | Result |
@@ -99,7 +158,7 @@ Rules are min-inclusive and max-exclusive, so adjacent ranges never double-match
 
 Globals for parity with classic sizer packages: `deviceWidth`, `deviceHeight`, `deviceAspectRatio` (longest / shortest).
 
-Introspection for debug overlays: `OmniPixel.instance.designDevice`, `.scale`, `.multiplier`, `.platform`, `.aspectRatio`, `.isPortrait`, and `OmniPixel.instance.debugDescription()`.
+Introspection for debug overlays: `OmniPixel.instance.designDevice`, `.scale`, `.multiplier`, `.platform`, `.aspectRatio`, `.isPortrait`, `.deviceType` (with `.isWatch` / `.isMobile` / `.isTablet` / `.isDesktop`), and `OmniPixel.instance.debugDescription()`.
 
 ## Without OmniBuilder
 
