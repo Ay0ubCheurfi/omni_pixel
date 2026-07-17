@@ -5,9 +5,12 @@
 /// pixel-perfectly from the design frame to the actual device.
 library;
 
+export 'src/omni_breakpoints.dart';
 export 'src/omni_builder.dart';
 export 'src/omni_device.dart';
 export 'src/omni_extensions.dart';
 export 'src/omni_multiplier.dart';
+export 'src/omni_orientation_builder.dart';
 export 'src/omni_pixel_core.dart';
 export 'src/omni_platform.dart';
+export 'src/omni_responsive_builder.dart';
