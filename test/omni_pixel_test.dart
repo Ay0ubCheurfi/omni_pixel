@@ -215,5 +215,298 @@ void main() {
       await tester.pumpAndSettle();
       expect(OmniPixel.instance.scale, closeTo(932 / 844, 1e-9));
     });
+
+    testWidgets('threads breakpoints into OmniPixel and keeps them on resize',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const custom = OmniBreakpoints(maxMobile: 700);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            breakpoints: custom,
+            child: child!,
+          ),
+          home: const SizedBox.shrink(),
+        ),
+      );
+      expect(OmniPixel.maybeBreakpoints, custom);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.mobile);
+
+      tester.view.physicalSize = const Size(800, 600);
+      await tester.pumpAndSettle();
+      expect(OmniPixel.maybeBreakpoints, custom);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.tablet);
+    });
+  });
+
+  group('OmniBreakpoints', () {
+    test('defaults classify by width with min-inclusive max-exclusive bounds',
+        () {
+      const bp = OmniBreakpoints.defaults;
+      expect(bp.resolve(0), OmniDeviceType.watch);
+      expect(bp.resolve(299.9), OmniDeviceType.watch);
+      expect(bp.resolve(300), OmniDeviceType.mobile);
+      expect(bp.resolve(599.9), OmniDeviceType.mobile);
+      expect(bp.resolve(600), OmniDeviceType.tablet);
+      expect(bp.resolve(1023.9), OmniDeviceType.tablet);
+      expect(bp.resolve(1024), OmniDeviceType.desktop);
+      expect(bp.resolve(5000), OmniDeviceType.desktop);
+    });
+
+    test('custom thresholds shift classification', () {
+      const bp = OmniBreakpoints(maxWatch: 200, maxMobile: 500, maxTablet: 900);
+      expect(bp.resolve(199.9), OmniDeviceType.watch);
+      expect(bp.resolve(200), OmniDeviceType.mobile);
+      expect(bp.resolve(499.9), OmniDeviceType.mobile);
+      expect(bp.resolve(500), OmniDeviceType.tablet);
+      expect(bp.resolve(900), OmniDeviceType.desktop);
+    });
+
+    test('asserts reject non-ascending or non-positive thresholds', () {
+      expect(
+        () => OmniBreakpoints(maxWatch: 600, maxMobile: 600),
+        throwsAssertionError,
+      );
+      expect(
+        () => OmniBreakpoints(maxMobile: 1024, maxTablet: 1024),
+        throwsAssertionError,
+      );
+      expect(() => OmniBreakpoints(maxWatch: 0), throwsAssertionError);
+    });
+
+    test('equality follows the three thresholds', () {
+      const a = OmniBreakpoints();
+      expect(a, OmniBreakpoints.defaults);
+      expect(a.hashCode, OmniBreakpoints.defaults.hashCode);
+      const b = OmniBreakpoints(maxMobile: 700);
+      expect(b == OmniBreakpoints.defaults, isFalse);
+    });
+  });
+
+  group('device type on OmniPixel', () {
+    const devices = [OmniDevices.iphone13And14];
+
+    test('deviceType classifies the configured width with defaults', () {
+      OmniPixel.configure(size: const Size(200, 250), devices: devices);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.watch);
+      expect(OmniPixel.instance.isWatch, isTrue);
+      expect(OmniPixel.instance.isMobile, isFalse);
+
+      OmniPixel.configure(size: const Size(390, 844), devices: devices);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.mobile);
+      expect(OmniPixel.instance.isMobile, isTrue);
+
+      OmniPixel.configure(size: const Size(800, 1280), devices: devices);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.tablet);
+      expect(OmniPixel.instance.isTablet, isTrue);
+
+      OmniPixel.configure(size: const Size(1440, 900), devices: devices);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.desktop);
+      expect(OmniPixel.instance.isDesktop, isTrue);
+      expect(OmniPixel.instance.isWatch, isFalse);
+    });
+
+    test('landscape width can promote the device class', () {
+      // Same phone as the mobile case above, rotated: width 844 >= 600.
+      OmniPixel.configure(size: const Size(844, 390), devices: devices);
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.tablet);
+    });
+
+    test('configured breakpoints override the defaults', () {
+      const custom = OmniBreakpoints(maxMobile: 900, maxTablet: 1200);
+      OmniPixel.configure(
+        size: const Size(844, 390),
+        devices: devices,
+        breakpoints: custom,
+      );
+      expect(OmniPixel.instance.deviceType, OmniDeviceType.mobile);
+      expect(OmniPixel.instance.breakpoints, custom);
+    });
+
+    test('breakpoints getter falls back to defaults when none configured', () {
+      OmniPixel.configure(size: const Size(390, 844), devices: devices);
+      expect(OmniPixel.instance.breakpoints, OmniBreakpoints.defaults);
+      expect(OmniPixel.maybeBreakpoints, isNull);
+    });
+
+    test('reset clears configured breakpoints', () {
+      OmniPixel.configure(
+        size: const Size(390, 844),
+        devices: devices,
+        breakpoints: const OmniBreakpoints(maxMobile: 700),
+      );
+      expect(OmniPixel.maybeBreakpoints, isNotNull);
+      OmniPixel.reset();
+      expect(OmniPixel.maybeBreakpoints, isNull);
+    });
+
+    test('deviceType and breakpoints throw before initialization', () {
+      expect(() => OmniPixel.instance.deviceType, throwsFlutterError);
+      expect(() => OmniPixel.instance.isMobile, throwsFlutterError);
+      expect(() => OmniPixel.instance.breakpoints, throwsFlutterError);
+      expect(OmniPixel.maybeBreakpoints, isNull); // never throws
+    });
+  });
+
+  group('OmniResponsiveBuilder', () {
+    // Pumped without OmniBuilder on purpose: the widget must work with
+    // OmniPixel uninitialized (setUp has reset it).
+    testWidgets(
+        'selects the branch matching the window width and reacts '
+        'to resizes', (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const app = MaterialApp(
+        home: OmniResponsiveBuilder(
+          watch: SizedBox(key: ValueKey('watch')),
+          mobile: SizedBox(key: ValueKey('mobile')),
+          tablet: SizedBox(key: ValueKey('tablet')),
+          desktop: SizedBox(key: ValueKey('desktop')),
+        ),
+      );
+
+      tester.view.physicalSize = const Size(250, 300);
+      await tester.pumpWidget(app);
+      expect(find.byKey(const ValueKey('watch')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(400, 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('mobile')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(700, 1000);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tablet')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('desktop')), findsOneWidget);
+    });
+
+    testWidgets('falls back desktop -> tablet -> mobile and watch -> mobile',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      tester.view.physicalSize = const Size(1280, 800); // desktop width
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: OmniResponsiveBuilder(
+            mobile: SizedBox(key: ValueKey('mobile')),
+            tablet: SizedBox(key: ValueKey('tablet')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('tablet')), findsOneWidget);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: OmniResponsiveBuilder(
+            mobile: SizedBox(key: ValueKey('mobile')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('mobile')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(250, 300); // watch width
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('mobile')), findsOneWidget);
+    });
+
+    testWidgets('widget-level breakpoints beat global ones', (tester) async {
+      tester.view.physicalSize = const Size(700, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            // Global rules say 700 is still mobile...
+            breakpoints: const OmniBreakpoints(maxMobile: 800),
+            child: child!,
+          ),
+          // ...but the widget's own rules say it is a tablet.
+          home: const OmniResponsiveBuilder(
+            breakpoints: OmniBreakpoints(maxMobile: 600),
+            mobile: SizedBox(key: ValueKey('mobile')),
+            tablet: SizedBox(key: ValueKey('tablet')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('tablet')), findsOneWidget);
+    });
+
+    testWidgets('global breakpoints apply when the widget has none',
+        (tester) async {
+      tester.view.physicalSize = const Size(700, 1000); // defaults: tablet
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            breakpoints: const OmniBreakpoints(maxMobile: 800),
+            child: child!,
+          ),
+          home: const OmniResponsiveBuilder(
+            mobile: SizedBox(key: ValueKey('mobile')),
+            tablet: SizedBox(key: ValueKey('tablet')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('mobile')), findsOneWidget);
+    });
+  });
+
+  group('OmniOrientationBuilder', () {
+    testWidgets('builds portrait when height >= width and flips on rotation',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OmniOrientationBuilder(
+            portrait: (context) => const SizedBox(key: ValueKey('portrait')),
+            landscape: (context) => const SizedBox(key: ValueKey('landscape')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('portrait')), findsOneWidget);
+
+      tester.view.physicalSize = const Size(800, 400);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('landscape')), findsOneWidget);
+    });
+
+    testWidgets('square screens count as portrait', (tester) async {
+      tester.view.physicalSize = const Size(600, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OmniOrientationBuilder(
+            portrait: (context) => const SizedBox(key: ValueKey('portrait')),
+            landscape: (context) => const SizedBox(key: ValueKey('landscape')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('portrait')), findsOneWidget);
+    });
   });
 }
