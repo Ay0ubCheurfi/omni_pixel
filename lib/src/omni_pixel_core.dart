@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'omni_breakpoints.dart';
 import 'omni_device.dart';
 import 'omni_multiplier.dart';
 import 'omni_platform.dart';
@@ -33,6 +34,7 @@ class OmniPixel {
   Size _size = Size.zero;
   List<OmniDevice> _devices = const [];
   List<OmniMultiplier> _multipliers = const [];
+  OmniBreakpoints? _breakpoints;
   OmniDevice? _override;
   OmniDevice? _designDevice;
   OmniPlatform _platform = OmniPlatform.android; // replaced on configure
@@ -54,13 +56,14 @@ class OmniPixel {
     BuildContext context, {
     required List<OmniDevice> devices,
     List<OmniMultiplier> multipliers = const [],
+    OmniBreakpoints? breakpoints,
     OmniDevice? designDeviceOverride,
   }) {
-    final size = MediaQuery.maybeSizeOf(context) ?? _sizeFromView(context);
     configure(
-      size: size,
+      size: sizeOf(context),
       devices: devices,
       multipliers: multipliers,
+      breakpoints: breakpoints,
       designDeviceOverride: designDeviceOverride,
     );
   }
@@ -74,6 +77,7 @@ class OmniPixel {
       context,
       devices: _instance._devices,
       multipliers: _instance._multipliers,
+      breakpoints: _instance._breakpoints,
       designDeviceOverride: _instance._override,
     );
   }
@@ -92,6 +96,7 @@ class OmniPixel {
     required Size size,
     required List<OmniDevice> devices,
     List<OmniMultiplier> multipliers = const [],
+    OmniBreakpoints? breakpoints,
     OmniDevice? designDeviceOverride,
   }) {
     if (devices.isEmpty) {
@@ -113,6 +118,7 @@ class OmniPixel {
       .._size = size
       .._devices = List<OmniDevice>.unmodifiable(devices)
       .._multipliers = List<OmniMultiplier>.unmodifiable(multipliers)
+      .._breakpoints = breakpoints
       .._override = designDeviceOverride
       .._platform = debugPlatformOverride ?? OmniPlatform.resolve();
 
@@ -130,13 +136,24 @@ class OmniPixel {
       .._size = Size.zero
       .._devices = const []
       .._multipliers = const []
+      .._breakpoints = null
       .._override = null
       .._designDevice = null
       .._scale = 1
       .._multiplier = 1;
   }
 
-  static Size _sizeFromView(BuildContext context) {
+  /// Resolves the current logical screen size from [context].
+  ///
+  /// Prefers `MediaQuery.maybeSizeOf` — which also subscribes the calling
+  /// widget to size changes — and falls back to the raw [View] when no
+  /// `MediaQuery` is available (e.g. above `MaterialApp`).
+  ///
+  /// Works before OmniPixel is initialized; `OmniResponsiveBuilder` and
+  /// `OmniOrientationBuilder` rely on that.
+  static Size sizeOf(BuildContext context) {
+    final fromQuery = MediaQuery.maybeSizeOf(context);
+    if (fromQuery != null) return fromQuery;
     final view = View.of(context);
     return view.physicalSize / view.devicePixelRatio;
   }
@@ -277,6 +294,43 @@ class OmniPixel {
     return _multiplier;
   }
 
+  /// The globally configured [OmniBreakpoints], or `null` when none were
+  /// set. Unlike [breakpoints] this never throws, so widgets that also
+  /// work without initialization (`OmniResponsiveBuilder`) can read it
+  /// safely.
+  static OmniBreakpoints? get maybeBreakpoints => _instance._breakpoints;
+
+  /// The effective breakpoints: the configured ones, or
+  /// [OmniBreakpoints.defaults].
+  OmniBreakpoints get breakpoints {
+    _checkReady();
+    return _breakpoints ?? OmniBreakpoints.defaults;
+  }
+
+  /// The device class of the current screen, classified by **width**
+  /// against [breakpoints].
+  ///
+  /// Width-based classification means rotating a phone to landscape can
+  /// promote it to [OmniDeviceType.tablet]. That is intentional:
+  /// responsive layout follows the available horizontal space, unlike
+  /// `.opx`, which stays orientation-independent.
+  OmniDeviceType get deviceType {
+    _checkReady();
+    return (_breakpoints ?? OmniBreakpoints.defaults).resolve(_size.width);
+  }
+
+  /// Whether [deviceType] is [OmniDeviceType.watch].
+  bool get isWatch => deviceType == OmniDeviceType.watch;
+
+  /// Whether [deviceType] is [OmniDeviceType.mobile].
+  bool get isMobile => deviceType == OmniDeviceType.mobile;
+
+  /// Whether [deviceType] is [OmniDeviceType.tablet].
+  bool get isTablet => deviceType == OmniDeviceType.tablet;
+
+  /// Whether [deviceType] is [OmniDeviceType.desktop].
+  bool get isDesktop => deviceType == OmniDeviceType.desktop;
+
   // --------------------------------------------------------------------------
   // Sizing
   // --------------------------------------------------------------------------
@@ -330,6 +384,7 @@ class OmniPixel {
     return 'OmniPixel(size: ${_size.width.toStringAsFixed(1)}x'
         '${_size.height.toStringAsFixed(1)}, '
         'platform: ${_platform.name}, '
+        'device: ${deviceType.name}, '
         'design: ${_designDevice!.name}, '
         'scale: ${_scale.toStringAsFixed(4)}, '
         'multiplier: ${_multiplier.toStringAsFixed(2)}, '

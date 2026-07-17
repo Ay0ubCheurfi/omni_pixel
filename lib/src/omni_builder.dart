@@ -1,17 +1,17 @@
 import 'package:flutter/widgets.dart';
 
+import 'omni_breakpoints.dart';
 import 'omni_device.dart';
 import 'omni_multiplier.dart';
 import 'omni_pixel_core.dart';
 
 /// Signature for [OmniBuilder.builder]. Also hands you the design device
 /// OmniPixel selected, in case you want to branch layouts on it.
-typedef OmniWidgetBuilder =
-    Widget Function(
-      BuildContext context,
-      Orientation orientation,
-      OmniDevice designDevice,
-    );
+typedef OmniWidgetBuilder = Widget Function(
+  BuildContext context,
+  Orientation orientation,
+  OmniDevice designDevice,
+);
 
 /// Initializes OmniPixel and keeps it in sync with the screen.
 ///
@@ -48,6 +48,11 @@ class OmniBuilder extends StatelessWidget {
   /// Aspect-ratio + platform multiplier rules. See [OmniMultiplier].
   final List<OmniMultiplier> multipliers;
 
+  /// Global device-type breakpoints, used by `OmniResponsiveBuilder` and
+  /// `OmniPixel.deviceType` whenever no per-widget override is given.
+  /// `null` means [OmniBreakpoints.defaults].
+  final OmniBreakpoints? breakpoints;
+
   /// Skips automatic selection and forces this design device.
   final OmniDevice? designDeviceOverride;
 
@@ -61,13 +66,14 @@ class OmniBuilder extends StatelessWidget {
     super.key,
     required this.devices,
     this.multipliers = const [],
+    this.breakpoints,
     this.designDeviceOverride,
     this.child,
     this.builder,
   }) : assert(
-         child != null || builder != null,
-         'OmniBuilder needs a child or a builder.',
-       );
+          child != null || builder != null,
+          'OmniBuilder needs a child or a builder.',
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +86,7 @@ class OmniBuilder extends StatelessWidget {
           context,
           devices: devices,
           multipliers: multipliers,
+          breakpoints: breakpoints,
           designDeviceOverride: designDeviceOverride,
         );
 

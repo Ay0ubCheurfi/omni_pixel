@@ -55,8 +55,7 @@ class OmniDevice {
   int get hashCode => Object.hash(name, width, height, platform);
 
   @override
-  String toString() =>
-      'OmniDevice($name, ${width}x$height'
+  String toString() => 'OmniDevice($name, ${width}x$height'
       '${platform == null ? '' : ', ${platform!.name}'})';
 }
 

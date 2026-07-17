@@ -81,7 +81,6 @@ class OmniMultiplier {
   bool contains(double ratio) => ratio >= minRatio && ratio < maxRatio;
 
   @override
-  String toString() =>
-      'OmniMultiplier([$minRatio, $maxRatio) -> x$multiplier'
+  String toString() => 'OmniMultiplier([$minRatio, $maxRatio) -> x$multiplier'
       '${platform == null ? '' : ', ${platform!.name}'})';
 }
