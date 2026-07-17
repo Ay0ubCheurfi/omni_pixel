@@ -1,0 +1,15 @@
+# Dart / Flutter
+.dart_tool/
+build/
+pubspec.lock
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Android local config
+local.properties
