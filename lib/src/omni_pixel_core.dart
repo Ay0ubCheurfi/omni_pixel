@@ -6,6 +6,7 @@ import 'omni_breakpoints.dart';
 import 'omni_device.dart';
 import 'omni_multiplier.dart';
 import 'omni_platform.dart';
+import 'omni_rebuild.dart';
 
 /// Core engine of the omni_pixel package.
 ///
@@ -68,9 +69,11 @@ class OmniPixel {
     );
   }
 
-  /// Re-runs [init] with the previously supplied configuration.
-  /// Call when the metrics may have changed (orientation, window resize).
-  /// `OmniBuilder` does this automatically.
+  /// Re-runs [init] with the previously supplied configuration and
+  /// force-rebuilds the subtree below [context], so descendants that read
+  /// `.opx` / `.h` / `.w` in their `build()` re-render with the new
+  /// metrics. Call when the metrics may have changed (orientation, window
+  /// resize). `OmniBuilder` does this automatically.
   static void update(BuildContext context) {
     _instance._checkReady();
     init(
@@ -80,6 +83,7 @@ class OmniPixel {
       breakpoints: _instance._breakpoints,
       designDeviceOverride: _instance._override,
     );
+    omniMarkSubtreeDirty(context);
   }
 
   /// Context-free configuration. This is what [init] delegates to, and the

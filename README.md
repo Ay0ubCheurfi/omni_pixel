@@ -186,6 +186,6 @@ expect(48.opx, closeTo(48 * 932 / 844, 1e-9));
 ## Notes and gotchas
 
 - **Fonts:** `fontSize: 16.opx` works, and Flutter's user text scaling (`TextScaler`) still applies on top of it — that's usually what you want for accessibility.
-- **Web and desktop:** platform detection uses `kIsWeb` + `defaultTargetPlatform`, never `dart:io`, so the package runs on all Flutter targets. Window resizes and split-screen changes re-trigger `OmniBuilder` automatically.
+- **Web and desktop:** platform detection uses `kIsWeb` + `defaultTargetPlatform`, never `dart:io`, so the package runs on all Flutter targets. Window resizes and split-screen changes re-trigger `OmniBuilder` automatically, and it force-rebuilds its subtree so `.opx` values used anywhere below it re-render with the new metrics.
 - **Name clashes:** other sizer packages also define `.h`/`.w`. Hide one side's extension with `import ... hide OmniPixelNum;` (or hide theirs) in files that import both.
 - **Fractional pixels:** `.opx` returns unrounded doubles; Flutter handles sub-pixel values fine. Clamp when you need bounds: `48.opx.clamp(44.0, 56.0)`.

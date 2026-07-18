@@ -1,3 +1,7 @@
+## 0.2.1
+
+- Fix: `.opx` / `.h` / `.w` / `.dh` / `.dw` read directly in a descendant's `build()` now re-render on window resize and orientation change. Previously `OmniBuilder` updated the singleton but returned the same `child` instance, so Flutter skipped rebuilding the subtree and stale values stayed on screen until something else rebuilt it (on web: until a page refresh). `OmniBuilder` and `OmniPixel.update(context)` now force-rebuild the subtree after re-reading the metrics. Widgets that subscribe to `MediaQuery` themselves (`OmniResponsiveBuilder`, `OmniOrientationBuilder`) were unaffected.
+
 ## 0.2.0
 
 - `OmniResponsiveBuilder`: picks a widget per device class (watch / mobile / tablet / desktop) by screen width, with fallback cascade desktop → tablet → mobile and watch → mobile. Works with or without OmniPixel initialized.

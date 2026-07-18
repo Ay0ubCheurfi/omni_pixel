@@ -216,6 +216,92 @@ void main() {
       expect(OmniPixel.instance.scale, closeTo(932 / 844, 1e-9));
     });
 
+    testWidgets(
+        'a descendant reading .opx in its own build() re-renders on a '
+        'window-size change', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            child: child!,
+          ),
+          // Plain .opx inside a descendant's build() — NOT wrapped in
+          // OmniResponsiveBuilder / OmniOrientationBuilder, which subscribe
+          // to MediaQuery themselves and would mask a frozen subtree.
+          home: Builder(
+            builder: (context) => Center(
+              child: SizedBox(
+                key: const ValueKey('sized'),
+                width: 100.opx,
+                height: 10,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byKey(const ValueKey('sized'))).width, 100.0);
+
+      tester.view.physicalSize = const Size(430, 932);
+      await tester.pumpAndSettle();
+
+      // The singleton updating is not enough — the rendered geometry must
+      // reflect the new scale too.
+      expect(OmniPixel.instance.scale, closeTo(932 / 844, 1e-9));
+      expect(
+        tester.getSize(find.byKey(const ValueKey('sized'))).width,
+        closeTo(100 * 932 / 844, 1e-6),
+      );
+    });
+
+    testWidgets(
+        'OmniPixel.update(context) propagates to rendered output without '
+        'OmniBuilder', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      OmniPixel.configure(
+        size: const Size(390, 844),
+        devices: const [OmniDevices.iphone13And14],
+      );
+
+      // Mounted once and never reconstructed — reproduces "same Widget
+      // instance handed back unchanged" without OmniBuilder in the tree.
+      final probe = Builder(
+        builder: (context) => SizedBox(
+          key: const ValueKey('sized'),
+          width: 100.opx,
+          height: 10,
+        ),
+      );
+
+      await tester.pumpWidget(MaterialApp(home: Center(child: probe)));
+      expect(tester.getSize(find.byKey(const ValueKey('sized'))).width, 100.0);
+
+      tester.view.physicalSize = const Size(430, 932);
+      // Let MediaQuery pick up the new metrics. The probe stays frozen at
+      // the old width because the same Widget instance is re-offered and
+      // nothing marks it dirty — the exact bug scenario.
+      await tester.pump();
+      expect(tester.getSize(find.byKey(const ValueKey('sized'))).width, 100.0);
+
+      // Simulates a hand-rolled WidgetsBindingObserver.didChangeMetrics
+      // that drives OmniPixel manually instead of using OmniBuilder.
+      OmniPixel.update(tester.element(find.byType(Center)));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSize(find.byKey(const ValueKey('sized'))).width,
+        closeTo(100 * 932 / 844, 1e-6),
+      );
+    });
+
     testWidgets('threads breakpoints into OmniPixel and keeps them on resize',
         (tester) async {
       tester.view.physicalSize = const Size(390, 844);

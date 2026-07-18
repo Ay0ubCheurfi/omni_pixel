@@ -4,6 +4,7 @@ import 'omni_breakpoints.dart';
 import 'omni_device.dart';
 import 'omni_multiplier.dart';
 import 'omni_pixel_core.dart';
+import 'omni_rebuild.dart';
 
 /// Signature for [OmniBuilder.builder]. Also hands you the design device
 /// OmniPixel selected, in case you want to branch layouts on it.
@@ -17,8 +18,13 @@ typedef OmniWidgetBuilder = Widget Function(
 ///
 /// Give it the Figma device frames your designers used ([devices]) and,
 /// optionally, your [multipliers]. On every build — and on every
-/// orientation or window-size change — it re-runs `OmniPixel.init`, so
-/// `.opx`, `.h`, `.w`, `.dh` and `.dw` always reflect the current metrics.
+/// orientation or window-size change — it re-runs `OmniPixel.init` and
+/// then force-rebuilds the subtree, so `.opx`, `.h`, `.w`, `.dh` and
+/// `.dw` read anywhere inside a descendant's `build()` re-render with
+/// the new metrics. Without that forced rebuild only widgets that
+/// subscribe to `MediaQuery` themselves (like `OmniResponsiveBuilder`)
+/// would update; plain `.opx` usage would stay frozen until something
+/// else happened to rebuild it.
 ///
 /// The recommended place is `MaterialApp.builder`, so every route is
 /// covered:
@@ -80,8 +86,13 @@ class OmniBuilder extends StatelessWidget {
     return OrientationBuilder(
       builder: (context, orientation) {
         // Re-initialize with the current metrics. Reading MediaQuery inside
-        // this build also subscribes us to size changes, so keyboard-safe
-        // resizes, split-screen and desktop window drags all propagate.
+        // this build subscribes this element to size changes, so the
+        // callback re-runs on every resize / rotation — but that alone only
+        // refreshes the singleton. Returning the same `child` instance lets
+        // Element.updateChild skip the subtree entirely, so widgets that
+        // baked `.opx` values into their build output would never re-render.
+        // The explicit dirty walk below is what pushes the new metrics into
+        // already-mounted descendants.
         OmniPixel.init(
           context,
           devices: devices,
@@ -89,6 +100,7 @@ class OmniBuilder extends StatelessWidget {
           breakpoints: breakpoints,
           designDeviceOverride: designDeviceOverride,
         );
+        omniMarkSubtreeDirty(context);
 
         final b = builder;
         if (b != null) {
