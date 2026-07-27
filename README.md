@@ -144,6 +144,50 @@ OmniOrientationBuilder(
 
 Unlike Flutter's `OrientationBuilder`, which infers orientation from the parent's *constraints*, it uses the screen orientation — so it always agrees with `OmniPixel.instance.isPortrait`, even inside a constrained parent (an exactly square screen counts as portrait). The Omni prefix also keeps it from shadowing Flutter's widget in your imports.
 
+## Debug overlay
+
+When `.opx` renders the wrong size, the question is always *which* input is off — did OmniPixel pick a different design frame than you expected, or did a multiplier rule fire? Flip one flag and the answer floats on top of your app:
+
+```dart
+OmniBuilder(
+  devices: const [OmniDevices.iphone17],
+  debugOverlay: true,
+  child: child!,
+)
+```
+
+You get a draggable bubble, Messenger chat-head style: drag it anywhere, it springs to the nearest side edge on release. Tap it to expand a live readout of screen size, orientation, platform, the selected design frame, device class, breakpoints, `scale`, `multiplier` and aspect ratio. Tap again to collapse. Everything updates as you resize or rotate.
+
+Customize it with `debugOverlayConfig`:
+
+```dart
+OmniBuilder(
+  devices: const [OmniDevices.iphone17],
+  debugOverlay: true,
+  debugOverlayConfig: const OmniDebugOverlayConfig(
+    initialCorner: OmniDebugCorner.topLeft,
+    label: 'px',
+    snapToEdge: false,
+  ),
+  child: child!,
+)
+```
+
+**It is hidden in release builds** unless you set `showInReleaseMode: true`. Profile builds always show it, so you can check it isn't costing frames.
+
+Both `OmniBuilder` placements work — inside `MaterialApp.builder` or wrapping `MaterialApp`. You can also place the overlay yourself if you drive `OmniPixel.init` by hand; give it a full-screen slot:
+
+```dart
+Stack(
+  children: [
+    myApp,
+    const Positioned.fill(child: OmniDebugOverlay()),
+  ],
+)
+```
+
+The overlay sizes itself in raw logical pixels, never `.opx` — a ruler that shrinks with the thing it measures is no use. It also renders fine before OmniPixel is initialized, saying so instead of throwing, which is usually the most useful thing it can tell you.
+
 ## All helpers
 
 | Helper | Result |
@@ -158,7 +202,7 @@ Unlike Flutter's `OrientationBuilder`, which infers orientation from the parent'
 
 Globals for parity with classic sizer packages: `deviceWidth`, `deviceHeight`, `deviceAspectRatio` (longest / shortest).
 
-Introspection for debug overlays: `OmniPixel.instance.designDevice`, `.scale`, `.multiplier`, `.platform`, `.aspectRatio`, `.isPortrait`, `.deviceType` (with `.isWatch` / `.isMobile` / `.isTablet` / `.isDesktop`), and `OmniPixel.instance.debugDescription()`.
+Introspection: `OmniPixel.instance.designDevice`, `.scale`, `.multiplier`, `.platform`, `.aspectRatio`, `.isPortrait`, `.deviceType` (with `.isWatch` / `.isMobile` / `.isTablet` / `.isDesktop`), and `OmniPixel.instance.debugDescription()`. These all throw before initialization — `OmniPixel.isInitialized` is the one that never does. Or skip the manual panel entirely and use the [debug overlay](#debug-overlay).
 
 ## Without OmniBuilder
 
@@ -189,3 +233,5 @@ expect(48.opx, closeTo(48 * 932 / 844, 1e-9));
 - **Web and desktop:** platform detection uses `kIsWeb` + `defaultTargetPlatform`, never `dart:io`, so the package runs on all Flutter targets. Window resizes and split-screen changes re-trigger `OmniBuilder` automatically, and it force-rebuilds its subtree so `.opx` values used anywhere below it re-render with the new metrics.
 - **Name clashes:** other sizer packages also define `.h`/`.w`. Hide one side's extension with `import ... hide OmniPixelNum;` (or hide theirs) in files that import both.
 - **Fractional pixels:** `.opx` returns unrounded doubles; Flutter handles sub-pixel values fine. Clamp when you need bounds: `48.opx.clamp(44.0, 56.0)`.
+- **Debug overlay in release:** `debugOverlay: true` is hidden in release builds by default, so a flag left in your `MaterialApp.builder` can't ship a floating bubble to users. Profile builds still show it. Treat the flag as a compile-time constant — toggling it at runtime re-parents the subtree and a `Navigator` below it would lose its route stack.
+- **Overlay above `MaterialApp`:** if you wrap `MaterialApp` with `OmniBuilder` instead of using `MaterialApp.builder`, the overlay reads the root view's `MediaQuery`, so per-route `MediaQuery` overrides (`removePadding` and friends) aren't reflected. That's true of `OmniPixel` itself in that placement — the overlay just makes it visible.

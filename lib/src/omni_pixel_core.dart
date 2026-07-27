@@ -304,6 +304,11 @@ class OmniPixel {
   /// safely.
   static OmniBreakpoints? get maybeBreakpoints => _instance._breakpoints;
 
+  /// Whether OmniPixel has been initialized. Unlike the instance getters
+  /// this never throws, so debug tooling (`OmniDebugOverlay`) can render a
+  /// "not configured yet" state instead of blowing up.
+  static bool get isInitialized => _instance._ready;
+
   /// The effective breakpoints: the configured ones, or
   /// [OmniBreakpoints.defaults].
   OmniBreakpoints get breakpoints {

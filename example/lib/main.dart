@@ -24,6 +24,9 @@ class OmniPixelExampleApp extends StatelessWidget {
           // Squarish screens (tablets, split screen) get a little more air.
           OmniMultiplier.below(1.6, 1.05),
         ],
+        // Floating bubble with everything OmniPixel resolved. Drag it
+        // around, tap to expand. Hidden in release builds.
+        debugOverlay: true,
         child: child!,
       ),
       home: const DemoPage(),
@@ -31,15 +34,13 @@ class OmniPixelExampleApp extends StatelessWidget {
   }
 }
 
-/// Recreates a card specced in Figma on a 390x844 iPhone 14 frame:
-/// card 343x220, radius 16, padding 20, title 20, body 14, button 48.
+/// Recreates a card specced in Figma on the registered iPhone 17 frame:
+/// card 343 wide, radius 16, padding 20, title 20, body 14, button 48.
 class DemoPage extends StatelessWidget {
   const DemoPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final omni = OmniPixel.instance;
-
     return Scaffold(
       appBar: AppBar(title: const Text('omni_pixel')),
       body: Center(
@@ -89,7 +90,10 @@ class DemoPage extends StatelessWidget {
                 ),
               ),
               SizedBox(height: 4.dh), // classic helpers still work
-              // --- Debug panel: what OmniPixel resolved for this screen ---
+              // --- What the helpers evaluate to on this screen ---
+              // Everything OmniPixel *resolved* (design device, scale,
+              // multiplier, device class...) lives in the floating debug
+              // bubble instead — see debugOverlay above.
               Container(
                 width: 90.dw,
                 padding: EdgeInsets.all(12.opx),
@@ -106,19 +110,9 @@ class DemoPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('design device : ${omni.designDevice.name}'),
-                      Text('platform      : ${omni.platform.name}'),
-                      Text('device type   : ${omni.deviceType.name}'),
-                      Text('screen        : ${omni.width.toStringAsFixed(0)}'
-                          ' x ${omni.height.toStringAsFixed(0)}'),
-                      Text('aspect ratio  : '
-                          '${omni.aspectRatio.toStringAsFixed(3)}'),
-                      Text('scale         : ${omni.scale.toStringAsFixed(4)}'),
-                      Text('multiplier    : '
-                          '${omni.multiplier.toStringAsFixed(2)}'),
-                      Text('48.opx        : ${48.opx.toStringAsFixed(2)}'),
-                      Text('10.h          : ${10.h.toStringAsFixed(2)}'),
-                      Text('10.w          : ${10.w.toStringAsFixed(2)}'),
+                      Text('48.opx : ${48.opx.toStringAsFixed(2)}'),
+                      Text('10.h   : ${10.h.toStringAsFixed(2)}'),
+                      Text('10.w   : ${10.w.toStringAsFixed(2)}'),
                     ],
                   ),
                 ),

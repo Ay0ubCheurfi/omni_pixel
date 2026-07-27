@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'omni_breakpoints.dart';
+import 'omni_debug_overlay.dart';
+import 'omni_debug_overlay_config.dart';
 import 'omni_device.dart';
 import 'omni_multiplier.dart';
 import 'omni_pixel_core.dart';
@@ -62,6 +65,24 @@ class OmniBuilder extends StatelessWidget {
   /// Skips automatic selection and forces this design device.
   final OmniDevice? designDeviceOverride;
 
+  /// Floats an [OmniDebugOverlay] on top of the subtree: a draggable
+  /// bubble that expands into a live readout of everything OmniPixel
+  /// resolved for this screen.
+  ///
+  /// Hidden in release builds unless
+  /// [OmniDebugOverlayConfig.showInReleaseMode] says otherwise. Profile
+  /// builds always show it.
+  ///
+  /// Treat this as a compile-time constant. Flipping it at runtime inserts
+  /// or removes a [Stack] above [child], which re-parents the whole
+  /// subtree — a `Navigator` below it would be rebuilt from scratch and
+  /// lose its route stack.
+  final bool debugOverlay;
+
+  /// Appearance and behavior of the overlay enabled by [debugOverlay].
+  /// `null` means [OmniDebugOverlayConfig.defaults].
+  final OmniDebugOverlayConfig? debugOverlayConfig;
+
   /// The subtree to size. Provide this or [builder].
   final Widget? child;
 
@@ -74,6 +95,8 @@ class OmniBuilder extends StatelessWidget {
     this.multipliers = const [],
     this.breakpoints,
     this.designDeviceOverride,
+    this.debugOverlay = false,
+    this.debugOverlayConfig,
     this.child,
     this.builder,
   }) : assert(
@@ -103,10 +126,33 @@ class OmniBuilder extends StatelessWidget {
         omniMarkSubtreeDirty(context);
 
         final b = builder;
-        if (b != null) {
-          return b(context, orientation, OmniPixel.instance.designDevice);
+        final content = b != null
+            ? b(context, orientation, OmniPixel.instance.designDevice)
+            : child!;
+
+        final config = debugOverlayConfig ?? OmniDebugOverlayConfig.defaults;
+        if (!debugOverlay || (kReleaseMode && !config.showInReleaseMode)) {
+          return content;
         }
-        return child!;
+        // StackFit.passthrough hands `content` byte-identical constraints
+        // and sizes the stack to it, so the app's layout is unchanged —
+        // both inside MaterialApp.builder (tight constraints) and under
+        // unbounded ones, where StackFit.expand would assert.
+        //
+        // Alignment.topLeft is non-directional, so no Directionality is
+        // required above: OmniBuilder is also documented to work wrapping
+        // MaterialApp, where there is none.
+        //
+        // No IgnorePointer: RenderStack has no hitTestSelf, so taps that
+        // miss the bubble fall straight through to the app.
+        return Stack(
+          fit: StackFit.passthrough,
+          alignment: Alignment.topLeft,
+          children: [
+            content,
+            Positioned.fill(child: OmniDebugOverlay(config: config)),
+          ],
+        );
       },
     );
   }
