@@ -165,6 +165,17 @@ void main() {
         throwsFlutterError,
       );
     });
+
+    test('isInitialized reports readiness without throwing', () {
+      expect(OmniPixel.isInitialized, isFalse);
+      OmniPixel.configure(
+        size: const Size(390, 844),
+        devices: const [OmniDevices.iphone13And14],
+      );
+      expect(OmniPixel.isInitialized, isTrue);
+      OmniPixel.reset();
+      expect(OmniPixel.isInitialized, isFalse);
+    });
   });
 
   group('OmniBuilder', () {
@@ -327,6 +338,199 @@ void main() {
       await tester.pumpAndSettle();
       expect(OmniPixel.maybeBreakpoints, custom);
       expect(OmniPixel.instance.deviceType, OmniDeviceType.tablet);
+    });
+  });
+
+  group('OmniDebugOverlay', () {
+    final label = OmniDebugOverlayConfig.defaults.label;
+    final margin = OmniDebugOverlayConfig.defaults.margin;
+    final bubbleSize = OmniDebugOverlayConfig.defaults.bubbleSize;
+
+    /// Pumps an app with the overlay enabled and the bubble parked in a
+    /// known corner, on a 390x844 phone.
+    Future<void> pumpOverlay(
+      WidgetTester tester, {
+      OmniDebugOverlayConfig config = OmniDebugOverlayConfig.defaults,
+      Widget home = const SizedBox.shrink(),
+    }) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            debugOverlay: true,
+            debugOverlayConfig: config,
+            child: child!,
+          ),
+          home: home,
+        ),
+      );
+    }
+
+    testWidgets('is absent unless debugOverlay is set', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => OmniBuilder(
+            devices: const [OmniDevices.iphone13And14],
+            child: child!,
+          ),
+          home: const SizedBox.shrink(),
+        ),
+      );
+
+      expect(find.byType(OmniDebugOverlay), findsNothing);
+    });
+
+    testWidgets('renders a collapsed bubble when debugOverlay is true',
+        (tester) async {
+      await pumpOverlay(tester);
+
+      expect(find.byType(OmniDebugOverlay), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
+      // Parked bottom-right by default, inset by the margin.
+      final rect = tester.getRect(find.text(label));
+      expect(rect.center.dx, closeTo(390 - margin - bubbleSize / 2, 1e-6));
+    });
+
+    testWidgets('tapping expands the live metrics panel and tapping again '
+        'collapses it', (tester) async {
+      await pumpOverlay(tester);
+
+      // Collapsed: no metrics on screen.
+      expect(find.text('design'), findsNothing);
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(find.text('design'), findsOneWidget);
+      expect(find.text(OmniDevices.iphone13And14.name), findsOneWidget);
+      // Screen and design frame are both 390x844 here, hence two rows.
+      expect(find.text('390 x 844'), findsNWidgets(2));
+      expect(find.text('portrait'), findsOneWidget);
+      expect(find.text('mobile'), findsOneWidget);
+      expect(find.text('1.0000'), findsOneWidget); // scale
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('design'), findsNothing);
+    });
+
+    testWidgets('dragging the bubble moves it and it snaps to the nearest '
+        'edge', (tester) async {
+      await pumpOverlay(tester);
+
+      final before = tester.getRect(find.text(label));
+      // tester.drag spends the first kDragSlopDefault of each axis getting
+      // the pan recognizer to win the arena; only the rest reaches
+      // onPanUpdate.
+      const drag = 200.0;
+      const applied = drag - kDragSlopDefault;
+      await tester.drag(find.text(label), const Offset(-drag, -drag));
+      await tester.pumpAndSettle();
+      final after = tester.getRect(find.text(label));
+
+      // Horizontal travel is 390 - 2*margin - bubbleSize = 310, so 180 px
+      // carries the bubble past the halfway mark and it springs to the
+      // left edge.
+      expect(after.center.dx, closeTo(margin + bubbleSize / 2, 1e-6));
+      // Vertical position is kept as-is, not snapped.
+      expect(after.center.dy, closeTo(before.center.dy - applied, 1e-6));
+    });
+
+    testWidgets('the parked position survives a window-size change',
+        (tester) async {
+      await pumpOverlay(tester);
+
+      await tester.drag(find.text(label), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text(label)).center.dx,
+        closeTo(margin + bubbleSize / 2, 1e-6),
+      );
+
+      tester.view.physicalSize = const Size(800, 600);
+      await tester.pumpAndSettle();
+
+      // Still glued to the left edge, at the new screen's margin.
+      expect(
+        tester.getRect(find.text(label)).center.dx,
+        closeTo(margin + bubbleSize / 2, 1e-6),
+      );
+    });
+
+    testWidgets('the app below still receives taps', (tester) async {
+      var taps = 0;
+      await pumpOverlay(
+        tester,
+        home: GestureDetector(
+          onTap: () => taps++,
+          behavior: HitTestBehavior.opaque,
+          child: const SizedBox.expand(),
+        ),
+      );
+
+      // Centre of the screen — nowhere near the bottom-right bubble.
+      await tester.tapAt(const Offset(195, 422));
+      await tester.pump();
+      expect(taps, 1);
+    });
+
+    testWidgets('renders a message when OmniPixel is not initialized',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Standalone, with no OmniBuilder anywhere: every OmniPixel getter
+      // would throw, so the overlay must touch none of them.
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [Positioned.fill(child: OmniDebugOverlay())],
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('not initialized'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('works when OmniBuilder wraps MaterialApp', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // No Directionality and no DefaultTextStyle above this placement —
+      // the overlay has to supply both itself.
+      await tester.pumpWidget(
+        const OmniBuilder(
+          devices: [OmniDevices.iphone13And14],
+          debugOverlay: true,
+          child: MaterialApp(home: SizedBox.shrink()),
+        ),
+      );
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(find.text(OmniDevices.iphone13And14.name), findsOneWidget);
+      expect(find.text('390 x 844'), findsNWidgets(2)); // screen + frame
+      expect(tester.takeException(), isNull);
     });
   });
 

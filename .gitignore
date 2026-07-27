@@ -13,3 +13,6 @@ pubspec.lock
 
 # Android local config
 local.properties
+
+# Generated tooling output
+graphify-out/

@@ -7,6 +7,8 @@ library;
 
 export 'src/omni_breakpoints.dart';
 export 'src/omni_builder.dart';
+export 'src/omni_debug_overlay.dart';
+export 'src/omni_debug_overlay_config.dart';
 export 'src/omni_device.dart';
 export 'src/omni_extensions.dart';
 export 'src/omni_multiplier.dart';
