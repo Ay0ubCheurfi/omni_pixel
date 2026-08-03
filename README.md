@@ -1,5 +1,7 @@
 # omni_pixel
 
+![omni_pixel](https://raw.githubusercontent.com/Ay0ubCheurfi/omni_pixel/main/assets/omni_pixel_banner.jpg)
+
 Figma-first responsive sizing for Flutter. Register the device frames your designers use in Figma, then write the raw Figma numbers in your code — `48.opx` — and get pixel-perfect scaling on every screen.
 
 ## The idea

@@ -1,3 +1,7 @@
+## 0.3.1
+
+- Add cover image to the README.
+
 ## 0.3.0
 
 - `OmniDebugOverlay`: a floating, draggable debug bubble that expands into a live readout of everything OmniPixel resolved — screen size, orientation, platform, selected design frame, device class, breakpoints, `scale`, `multiplier` and aspect ratio. Drag it anywhere; it springs to the nearest side edge on release, Messenger chat-head style. Its parked position is stored as a fraction of the available travel, so it stays glued to its edge across rotations and window resizes.
